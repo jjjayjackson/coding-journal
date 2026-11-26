@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#191919" />
+    <meta name="color-scheme" content="dark" />
+    <title>Coding Journal</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="reader">
+      <div class="surface" id="surface">
+        <div class="pages">
+          <article class="sheet sheet-left" id="sheet-left"></article>
+          <article class="sheet sheet-right" id="sheet-right"></article>
+          <div class="leaf" id="leaf" aria-hidden="true">
+            <div class="leaf-face leaf-front" id="leaf-front"></div>
+            <div class="leaf-face leaf-back" id="leaf-back"></div>
+          </div>
+        </div>
+        <button type="button" class="arrow" id="prev" aria-label="Previous pages">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14.5 5.5 8 12l6.5 6.5" />
+          </svg>
+        </button>
+        <button type="button" class="arrow" id="next" aria-label="Next pages">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9.5 5.5 16 12l-6.5 6.5" />
+          </svg>
+        </button>
+        <p class="status" id="status" hidden></p>
+      </div>
+    </main>
+    <script src="vendor/supabase.js"></script>
+    <script src="supabase-config.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
