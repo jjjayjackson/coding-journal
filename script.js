@@ -436,7 +436,9 @@ function flowPage(pageEl, persist = true) {
       touched.push(current);
       if (!split.rest) break;
       const next = claimNextPage(index);
+      const wasEmpty = !pageHasWriting(next);
       next.body = joinBodies(split.rest, stripPlaceholder(next.body));
+      if (wasEmpty) noteWrite(next, null, true);
       index += 1;
     }
     ensureDraft();
@@ -740,12 +742,12 @@ function showKicker(page, pageEl) {
 }
 
 function noteWrite(page, pageEl, writingJustBegan) {
-  if (!writingJustBegan || page.kicker) return;
+  if (!writingJustBegan || !page || page.kicker || !pageHasWriting(page)) return;
   const now = new Date();
   const recent = latestStamp(page);
   if (recent !== null && now.getTime() - recent < STAMP_GAP_MS) return;
   page.kicker = now.toISOString();
-  showKicker(page, pageEl);
+  if (pageEl) showKicker(page, pageEl);
 }
 
 const LOCAL_STORAGE_KEY = "coding-journal-pages";
