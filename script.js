@@ -80,6 +80,31 @@ function formatStamp(date) {
   return `${month} ${date.getDate()}, ${time}`;
 }
 
+const STAMP_GAP_MS = 10 * 60 * 1000;
+
+function stampTime(value) {
+  if (!value || !value.includes("T")) return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : time;
+}
+
+function stampLabel(value) {
+  const time = stampTime(value);
+  if (time === null) return value || "";
+  return formatStamp(new Date(time));
+}
+
+function latestStamp(except) {
+  let latest = null;
+  for (const page of pages) {
+    if (page === except || page.kind !== "entry") continue;
+    const time = stampTime(page.kicker);
+    if (time === null) continue;
+    if (latest === null || time > latest) latest = time;
+  }
+  return latest;
+}
+
 function blockMarkup(block) {
   if (block.type === "code") {
     return `
@@ -124,10 +149,11 @@ function pageMarkup(page, side) {
   const title = page.title
     ? `<h2 class="page-title" contenteditable="plaintext-only" spellcheck="true">${escapeHtml(page.title)}</h2>`
     : "";
+  const label = stampLabel(page.kicker);
 
   return `
     <div class="page side-${side}" data-index="${index}">
-      <p class="page-kicker"${page.kicker ? "" : " hidden"}>${escapeHtml(page.kicker)}</p>
+      <p class="page-kicker"${label ? "" : " hidden"}>${escapeHtml(label)}</p>
       ${title}
       <div class="page-body"><div class="blocks">${blocks}</div></div>
       ${number}
@@ -279,13 +305,9 @@ function joinBodies(tail, existing) {
 function claimNextPage(index) {
   const source = pages[index];
   const following = pages[index + 1];
-  if (following && following.kind === "entry" && !pageHasWriting(following)) {
-    if (!following.kicker && source.kicker) following.kicker = source.kicker;
-    return following;
-  }
+  if (following && following.kind === "entry" && !pageHasWriting(following)) return following;
 
   const created = blankEntry();
-  created.kicker = source.kicker || "";
   if (!Number.isInteger(source.position)) source.position = nextPosition();
   created.position = source.position + 1;
   created.needsRoom = true;
@@ -415,7 +437,6 @@ function flowPage(pageEl, persist = true) {
       if (!split.rest) break;
       const next = claimNextPage(index);
       next.body = joinBodies(split.rest, stripPlaceholder(next.body));
-      if (!next.kicker && current.kicker) next.kicker = current.kicker;
       index += 1;
     }
     ensureDraft();
@@ -713,13 +734,17 @@ function placeCaret(element, offset) {
 function showKicker(page, pageEl) {
   const kicker = pageEl.querySelector(".page-kicker");
   if (!kicker) return;
-  kicker.hidden = !page.kicker;
-  kicker.textContent = page.kicker;
+  const label = stampLabel(page.kicker);
+  kicker.hidden = !label;
+  kicker.textContent = label;
 }
 
-function noteWrite(page, pageEl) {
-  if (page.kicker || !pageHasWriting(page)) return;
-  page.kicker = formatStamp(new Date());
+function noteWrite(page, pageEl, writingJustBegan) {
+  if (!writingJustBegan || page.kicker) return;
+  const now = new Date();
+  const recent = latestStamp(page);
+  if (recent !== null && now.getTime() - recent < STAMP_GAP_MS) return;
+  page.kicker = now.toISOString();
   showKicker(page, pageEl);
 }
 
@@ -830,10 +855,11 @@ function storedBody(blocks) {
 
 function renderBlocks(pageEl, blocks, focus) {
   const page = pages[Number(pageEl.dataset.index)];
+  const hadWriting = pageHasWriting(page);
   page.body = blocks;
   pageEl.querySelector(".blocks").innerHTML = displayBlocks(blocks).map(blockMarkup).join("");
   mountSheet(pageEl);
-  noteWrite(page, pageEl);
+  noteWrite(page, pageEl, !hadWriting && pageHasWriting(page));
 
   const rendered = [...pageEl.querySelectorAll(".text-block, .code-block")];
   const target = rendered[focus.index];
@@ -1022,13 +1048,14 @@ function onEditorInput(event) {
   if (!pageEl || !pageEl.dataset.index) return;
   const page = pages[Number(pageEl.dataset.index)];
   if (!page || page.kind === "title") return;
+  const hadWriting = pageHasWriting(page);
   if (event.target.classList.contains("code")) fitCode(event.target);
   if (event.target.classList.contains("page-title")) {
     page.title = event.target.textContent.replaceAll("\u00a0", " ");
   } else {
     page.body = blocksFromPageEl(pageEl);
   }
-  noteWrite(page, pageEl);
+  noteWrite(page, pageEl, !hadWriting && pageHasWriting(page));
   flowPage(pageEl);
 }
 
